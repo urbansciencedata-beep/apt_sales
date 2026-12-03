@@ -154,6 +154,29 @@
   #loading b{font-size:22px;display:block}#loading p{font-size:15px;line-height:1.6;margin:10px 0}
   #loading code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:13px;overflow-wrap:anywhere}
   .lbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.lbar div{height:100%;width:2%;background:var(--acc);transition:width .2s}
+  #fab{position:absolute;right:16px;bottom:24px;z-index:6;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+  #fabBtn{width:58px;height:58px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:32px;line-height:1;cursor:pointer;box-shadow:0 6px 20px rgba(194,65,12,.45);transition:transform .2s}
+  #fabBtn.open{transform:rotate(45deg);background:var(--ink);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+  #fabBtn:focus-visible,#fabMenu button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  #fabMenu{display:grid;gap:8px;width:min(300px,calc(100vw - 32px))}
+  #fabMenu[hidden]{display:none}
+  #fabMenu button{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;text-align:left;font:inherit;color:var(--ink);background:#fff;border:0;border-radius:14px;padding:10px 14px 10px 10px;min-height:56px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+  #fabMenu button:hover{background:#fff4ee}
+  #fabMenu .fn{width:34px;height:34px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:900;color:var(--acc)}
+  #fabMenu button.on .fn{background:var(--acc);color:#fff}
+  #fabMenu b{display:block;font-size:15px}#fabMenu small{display:block;font-size:12px;color:var(--sub)}
+  .cadd{position:relative;margin:2px 0 10px}
+  .cadd input{width:100%;font:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;min-height:44px}
+  #cmpRes{display:grid;gap:4px;margin-top:4px;max-height:240px;overflow:auto}
+  #cmpRes button{display:grid;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:9px;padding:7px 10px;cursor:pointer;min-height:44px}
+  #cmpRes button:hover{border-color:var(--acc)}#cmpRes strong{font-size:14px}#cmpRes small{font-size:12px;color:var(--sub)}
+  .litem{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border-radius:999px;padding:3px 4px 3px 10px}
+  .litem select{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:2px 4px;min-height:32px;background:#fff;color:var(--ink)}
+  .litem button{border:0;background:none;font-size:18px;width:32px;height:32px;cursor:pointer;color:var(--sub)}
+  #tl{width:min(420px,calc(100% - 420px - 90px)) !important}
+  @media(max-width:760px){#fabMenu{gap:6px}#fabMenu button{min-height:46px;padding:6px 12px 6px 8px}#fabMenu small{display:none}#fabMenu .fn{width:30px;height:30px}}
+  @media(max-width:760px){#fab{right:10px;bottom:calc(45% + 10px)}#tl{right:78px !important;width:auto !important}.maplibregl-ctrl-top-right{top:60px}}
+  @media (prefers-reduced-motion:reduce){#fabBtn{transition:none}}
   .credit{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--sub)}
   .credit a{color:var(--ink);overflow-wrap:anywhere}
   .dl{font-family:"Noto Sans KR",sans-serif;text-align:center;background:rgba(22,32,42,.86);color:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;line-height:1.25;border:2px solid var(--c);box-shadow:0 2px 10px rgba(0,0,0,.3)}
@@ -247,10 +270,24 @@
   <div id="sres" role="listbox"></div>
 </div>
 <div id="detail"></div>
+<div id="fab">
+  <div id="fabMenu" role="menu" aria-label="특별 기능" hidden>
+    <button role="menuitem" type="button" data-fx="rec"><span class="fn">1</span><span><b>고점 회복 지도</b><small id="fxRec">역대 최고가 대비 어디가 회복했는지</small></span></button>
+    <button role="menuitem" type="button" data-fx="cmp"><span class="fn">2</span><span><b>단지별 비교</b><small id="fxCmp">2~3개 단지 가격 흐름 겹쳐 보기</small></span></button>
+    <button role="menuitem" type="button" data-fx="bud"><span class="fn">3</span><span><b>내 예산 지도</b><small id="fxBud">예산 안에서 거래된 단지·가성비</small></span></button>
+    <button role="menuitem" type="button" data-fx="feed"><span class="fn">4</span><span><b>신고가 피드</b><small>최근 신고가 거래를 날짜순으로</small></span></button>
+    <button role="menuitem" type="button" data-fx="tl"><span class="fn">5</span><span><b>타임랩스</b><small>2020년부터 기둥이 움직이는 지도</small></span></button>
+  </div>
+  <button id="fabBtn" type="button" aria-label="특별 기능 열기" aria-expanded="false" aria-controls="fabMenu">+</button>
+</div>
 <div id="cmp" role="dialog" aria-modal="true" aria-labelledby="cmpT" style="display:none">
   <div class="cbox">
     <button class="x" id="cmpX" aria-label="닫기">×</button>
     <h3 id="cmpT">단지 비교</h3>
+    <div class="cadd">
+      <input type="search" id="cmpQ" placeholder="비교할 단지 검색해서 담기 (최대 3개)" autocomplete="off" aria-label="비교할 단지 검색">
+      <div id="cmpRes"></div>
+    </div>
     <div class="chips" id="cmpM"></div>
     <div id="cmpLeg" class="cleg"></div>
     <div class="cfig" id="cmpFig" style="height:300px"><svg></svg><div class="tip" hidden></div></div>
@@ -521,7 +558,7 @@ if (typeof maplibregl === "undefined") {
 setTimeout(showErr, 12000);
 const map = new maplibregl.Map({container:"map", style:"https://tiles.openfreemap.org/styles/liberty",
   center:[126.99, 37.555], zoom:10.6, pitch:50, bearing:-10, maxPitch:80, antialias:true});
-map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "bottom-right");
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
 map.on("error", e => { if (!ready && /style|fetch|Failed/i.test(String(e.error?.message || e.error))) showErr(); });
 map.on("load", () => {
   for (const l of map.getStyle().layers) if (l["source-layer"] === "building" || l.type === "symbol") map.removeLayer(l.id);
@@ -1078,7 +1115,7 @@ function cmpTray() {
     ${cmp.length >= 2 ? `<button class="btn on" type="button" data-cmpopen>비교 보기</button>` : `<span class="note" style="margin:0">단지를 하나 더 담으면 비교할 수 있어요</span>`}</div>`;
 }
 document.addEventListener("click", e => {
-  const rm = e.target.closest("[data-cmprm]"); if (rm) { cmp.splice(+rm.dataset.cmprm, 1); cmpSave(); if (document.getElementById("cmp").style.display !== "none") { cmp.length >= 2 ? cmpOpen() : cmpClose(); } if (st.sel != null) detail(st.sel); return; }
+  const rm = e.target.closest("[data-cmprm]"); if (rm) { cmp.splice(+rm.dataset.cmprm, 1); cmpSave(); if (document.getElementById("cmp").style.display !== "none") cmpOpen(); if (st.sel != null) detail(st.sel); return; }
   if (e.target.closest("[data-cmpopen]")) cmpOpen();
 });
 // 한 단지·면적의 월별 3개월 이동 중앙값 (거래가 또는 평당가)
@@ -1093,15 +1130,29 @@ function cmpSeries(x) {
   const pts = line.filter(Boolean), first = pts[0], lastP = pts[pts.length - 1];
   return {c, x, ds, val, line, o, first, lastP};
 }
+// 면적형 기본값: 최근 1년 거래가 가장 많은 면적
+const mainKey = c => (athOf(c).slice().sort((a, b) => b.n1y - a.n1y || b.n - a.n)[0] || {}).key;
 function cmpOpen() {
-  if (cmp.length < 2) return;
   document.getElementById("cmp").style.display = "flex";
+  const q = document.getElementById("cmpQ");
+  q.disabled = cmp.length >= 3; q.placeholder = cmp.length >= 3 ? "3개까지 담을 수 있어요. 빼고 다시 담아 주세요." : "비교할 단지 검색해서 담기 (최대 3개)";
+  if (cmp.length === 0) {
+    ["cmpM","cmpLeg","cmpTbl"].forEach(id => document.getElementById(id).innerHTML = "");
+    document.getElementById("cmpFig").style.display = "none";
+    document.getElementById("cmpLeg").innerHTML = `<p class="note" style="margin:0">위에서 단지를 검색해 2~3개 담으면 가격 흐름을 겹쳐 볼 수 있어요. 단지 상세 창의 "＋ 비교에 담기"로도 담을 수 있어요.</p>`;
+    return;
+  }
+  document.getElementById("cmpFig").style.display = "";
   const mEl = document.getElementById("cmpM");
   mEl.innerHTML = [["p","거래가"],["pp","평당가"]].map(([k, t]) => `<button data-k="${k}" class="${st.cmpm === k ? "on" : ""}">${t}</button>`).join("");
   mEl.onclick = e => { const b = e.target.closest("button"); if (b) { st.cmpm = b.dataset.k; cmpOpen(); } };
   const S = cmp.map(cmpSeries);
   const fmt = v => st.cmpm === "pp" ? Math.round(v).toLocaleString() + "만" : won(v);
-  document.getElementById("cmpLeg").innerHTML = S.map((s, n) => `<span><i style="background:${CMPC[n]}"></i>${esc(s.c.n)} ${s.x.key}㎡</span>`).join("");
+  document.getElementById("cmpLeg").innerHTML = S.map((s, n) => `<span class="litem"><i style="background:${CMPC[n]}"></i>${esc(s.c.n)}
+      <select data-cmpkey="${n}" aria-label="${esc(s.c.n)} 면적">${athOf(s.c).map(o => `<option value="${o.key}" ${o.key === s.x.key ? "selected" : ""}>${o.key}㎡ (${o.n}건)</option>`).join("")}</select>
+      <button type="button" data-cmprm="${n}" aria-label="${esc(s.c.n)} 빼기">×</button></span>`).join("")
+    + (cmp.length < 2 ? `<p class="note" style="margin:4px 0 0;width:100%">단지를 하나 더 담으면 겹쳐서 비교할 수 있어요.</p>` : "");
+  document.getElementById("cmpLeg").querySelectorAll("select[data-cmpkey]").forEach(sel => sel.onchange = () => { cmp[+sel.dataset.cmpkey].key = +sel.value; cmpSave(); cmpOpen(); });
   document.getElementById("cmpTbl").innerHTML = `<table class="ctbl"><thead><tr><th>단지 · 면적</th><th>${BY}년 첫 시세</th><th>현재 시세</th><th>변화</th><th>역대 최고</th><th>최근 거래</th><th>고점 대비</th></tr></thead><tbody>
     ${S.map((s, n) => { const ch = s.first && s.lastP ? (s.lastP.v - s.first.v) / s.first.v * 100 : null, last = s.o ? s.o.last : null;
       return `<tr><td><i class="sw" style="background:${CMPC[n]}"></i>${esc(s.c.n)} ${s.x.key}㎡<small>${s.c.gu} ${esc(s.c.dong)} · ${s.c.y}년 · ${s.ds.length}건</small></td>
@@ -1140,6 +1191,20 @@ function cmpOpen() {
 }
 function cmpClose() { document.getElementById("cmp").style.display = "none"; }
 document.getElementById("cmpX").onclick = cmpClose;
+{
+  const q = document.getElementById("cmpQ"), res = document.getElementById("cmpRes");
+  q.addEventListener("input", () => {
+    const hits = q.value.trim() ? search(q.value).slice(0, 12) : [];
+    res.innerHTML = hits.map(c => `<button type="button" data-ci="${c.i}"><strong>${esc(c.n)}</strong><small>${c.gu} ${esc(c.dong)} · ${c.y}년 · ${c.cnt}건</small></button>`).join("")
+      || (q.value.trim() ? `<p class="note" style="margin:6px 4px">"${esc(q.value.trim())}"에 맞는 단지가 없습니다.</p>` : "");
+  });
+  res.addEventListener("click", e => {
+    const b = e.target.closest("button[data-ci]"); if (!b) return;
+    const c = CX[+b.dataset.ci], key = mainKey(c);
+    if (key == null) return;
+    cmpAddItem(c, key); q.value = ""; res.innerHTML = ""; cmpOpen();
+  });
+}
 document.getElementById("cmp").addEventListener("click", e => { if (e.target.id === "cmp") cmpClose(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") cmpClose(); });
 cmpTray();
@@ -1332,6 +1397,40 @@ document.addEventListener("pointerdown", e => { if (!e.target.closest("#sbox")) 
 }
 document.getElementById("lead").textContent = `계약일 ${dstr({day:0}).replace(/^(\d\d)/, "20$1")} ~ ${dstr({day:MAXDAY}).replace(/^(\d\d)/, "20$1")} · 국토교통부 실거래가 공개자료 · 아파트 매매 ${N.toLocaleString()}건`;
 document.getElementById("tlSub").textContent = BY + "년부터 재생";
+
+// ── 오른쪽 아래 + 버튼: 특별 기능 메뉴 ──
+{
+  const fab = document.getElementById("fabBtn"), menu = document.getElementById("fabMenu");
+  const setOpen = o => { menu.hidden = !o; fab.classList.toggle("open", o); fab.setAttribute("aria-expanded", o); fab.setAttribute("aria-label", o ? "특별 기능 닫기" : "특별 기능 열기");
+    if (o) { document.getElementById("fxRec").textContent = st.mode === "rec" ? "켜져 있음 · 누르면 가격 지도로" : "역대 최고가 대비 어디가 회복했는지";
+      document.getElementById("fxCmp").textContent = cmp.length ? `비교함 ${cmp.length}개 · 열어서 보기` : "2~3개 단지 가격 흐름 겹쳐 보기";
+      menu.querySelector("[data-fx=tl] small").textContent = BY + "년부터 기둥이 움직이는 지도";
+      menu.querySelector("[data-fx=rec]").classList.toggle("on", st.mode === "rec");
+      document.getElementById("fxBud").textContent = st.bud ? `${won(st.bud.max)} 이하${st.bud.minKey ? " · " + st.bud.minKey + "㎡ 이상" : ""} 적용 중` : "예산 안에서 거래된 단지·가성비";
+      menu.querySelector("[data-fx=bud]").classList.toggle("on", !!st.bud); } };
+  fab.onclick = () => setOpen(menu.hidden);
+  document.addEventListener("pointerdown", e => { if (!menu.hidden && !e.target.closest("#fab")) setOpen(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !menu.hidden) { setOpen(false); fab.focus(); } });
+  const panelEl = document.querySelector(".panel");
+  const toPanel = el => { if (el) el.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"}); };
+  const closeDetail = () => { st.sel = null; st.akey = null; document.getElementById("detail").style.display = "none"; };
+  menu.onclick = e => {
+    const b = e.target.closest("[data-fx]"); if (!b) return; setOpen(false);
+    const fx = b.dataset.fx;
+    if (fx === "rec") {
+      if (st.tl != null) tlStop(true);
+      st.mode = st.mode === "rec" ? "price" : "rec"; document.getElementById("fMode")._draw();
+      compute(); redraw(true); modeUI();
+      if (st.mode === "rec" && !st.gu) map.flyTo({center:[126.99, 37.555], zoom:10.6, pitch:50, duration:1200});
+      toPanel(document.getElementById("kpi"));
+    } else if (fx === "cmp") cmpOpen();
+    else if (fx === "feed") {
+      closeDetail(); st.gu = null; st.dong = null; st.q = ""; st.rank = "feed"; redraw(true);
+      toPanel(document.getElementById("rank"));
+    } else if (fx === "tl") { closeDetail(); if (!tlTimer) tlPlay(); }
+    else if (fx === "bud") { toPanel(document.querySelector(".budget")); setTimeout(() => document.getElementById("bmax").focus({preventScroll:true}), 400); }
+  };
+}
 compute(); panel(); modeUI();
 }
 </script>
