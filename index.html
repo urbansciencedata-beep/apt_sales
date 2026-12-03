@@ -550,20 +550,55 @@ function dongPosOf(k) {
 let tilePos = load("seoul-tile-dong", "{}");
 const dongRoot = s => String(s || "").replace(/\s/g, "").replace(/제?\d+(\.\d+)?/g, "").replace(/(동|가)$/, "");
 const ROOTS = {};
-for (const k of Object.keys(DONGS)) (ROOTS[dongRoot(k.split("|")[1])] ||= []).push(k);
+for (const k of Object.keys(DONGS)) {
+  const toks = k.split("|")[1].split(" ");
+  (ROOTS[dongRoot(toks[toks.length - 1])] ||= []).push(k);   // "정자동", "읍내리"
+  if (toks.length > 1 && /리$/.test(toks[toks.length - 1])) (ROOTS[dongRoot(toks[0])] ||= []).push(k);   // 리 단위는 읍·면 이름으로도
+}
+// 구·시·군 이름(타일의 도시·구 지명)으로 서울 밖 구·시·군 위치를 바로 잡음: "장안구", "가평군"/"가평읍", "의정부시"
+const GUNAME = {};
+const addGn = (n, g, weak) => { if (n) (GUNAME[n] ||= []).push({g, weak}); };
+for (const g of GUS) {
+  if (GUR[g] === "서울") continue;
+  const parts = (GUINFO[g]?.sgg || "").split(" "), last = parts[parts.length - 1];
+  addGn(last, g, false);
+  if (parts.length > 1) addGn(parts[0], g, true);   // "수원시 장안구" → 장안구가 없으면 수원시 위치라도
+  if (/[군시]$/.test(last)) { const root = last.slice(0, -1); addGn(root + (last.endsWith("군") ? "읍" : ""), g, true); if (last.endsWith("시")) addGn(root, g, true); }
+  if (GUR[g] === "세종") ["세종특별자치시", "세종시", "세종"].forEach(n => addGn(n, g, false));
+}
+const guWeak = {};
+function harvestGus(feats) {
+  let changed = false;
+  for (const f of feats) {
+    if (f.geometry.type !== "Point") continue;
+    const nm = f.properties["name:ko"] || f.properties.name, cand = GUNAME[nm]; if (!cand) continue;
+    const [x, y] = f.geometry.coordinates;
+    for (const {g, weak} of cand) {
+      if (!inRegion(GUR[g], x, y, 0)) continue;
+      if (GU[g] && (!guWeak[g] || weak)) continue;   // 이미 있으면 그대로 (약한 추정은 정확한 이름으로 바꿈)
+      GU[g] = [+x.toFixed(5), +y.toFixed(5)]; if (weak) guWeak[g] = 1; else delete guWeak[g];
+      if (!weak) { const sv = load("hpm-gupos", "{}"); sv[g] = GU[g]; save("hpm-gupos", sv); }
+      changed = true;
+    }
+  }
+  return changed;
+}
 function harvestPlaces() {
-  if (!ready || stopped || map.getZoom() < 11) return;
+  if (!ready || stopped || map.getZoom() < 7.5) return;
   let feats = [];
   try { feats = map.querySourceFeatures("openmaptiles", {sourceLayer:"place"}); } catch(e) { return; }
+  if (harvestGus(feats)) redraw();
+  if (map.getZoom() < 11) return;
   const acc = {};
   for (const f of feats) {
     const nm = f.properties["name:ko"] || f.properties.name;
     const ks = ROOTS[dongRoot(nm)]; if (!ks || f.geometry.type !== "Point") continue;
     const [x, y] = f.geometry.coordinates;
-    // 같은 이름의 동이 여러 구에 있으면 (예: 신사동) 구청에서 가까운 쪽으로
-    let best = null, bd = 1e9;
-    for (const k of ks) { const gn = k.split("|")[0]; if (!inRegion(GUR[gn], x, y)) continue; const g = guCenter(gn), d = Math.hypot((x - g[0]) * 88, (y - g[1]) * 111); if (d < bd) { bd = d; best = k; } }
-    if (!best || bd > (GUR[best.split("|")[0]] === "서울" ? 7 : 25)) continue;
+    // 같은 이름의 동이 여러 구에 있으면 (예: 신사동, 정자동) 구·시·군 중심에서 가까운 쪽으로
+    let best = null, bd = 1e9, inReg0 = ks.filter(k => inRegion(GUR[k.split("|")[0]], x, y));
+    if (inReg0.length > 1 && inReg0.some(k => !GU[k.split("|")[0]])) inReg0 = inReg0.filter(k => GU[k.split("|")[0]]);   // 위치 모르는 구와 헷갈리면 아는 구만
+    for (const k of inReg0) { const gn = k.split("|")[0], g = guCenter(gn), d = Math.hypot((x - g[0]) * 88, (y - g[1]) * 111); if (d < bd) { bd = d; best = k; } }
+    if (!best || bd > (GUR[best.split("|")[0]] === "서울" ? 7 : 30)) continue;
     const id = x.toFixed(4) + "," + y.toFixed(4);
     ((acc[best] ||= {})[id] = [x, y]);
   }
@@ -640,7 +675,7 @@ map.on("load", () => {
   for (const id of ["gucols","cxcols"]) { map.on("mouseenter", id, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", id, () => map.getCanvas().style.cursor = ""); }
   map.on("moveend", labels); map.on("zoom", guLabelVis); map.on("zoomend", labels);
   // 동 이름 타일을 읽기 위한 보이지 않는 레이어
-  map.addLayer({id:"place-probe", type:"circle", source:"openmaptiles", "source-layer":"place", paint:{"circle-radius":0, "circle-opacity":0}});
+  map.addLayer({id:"place-probe", type:"circle", source:"openmaptiles", "source-layer":"place", minzoom:0, paint:{"circle-radius":0, "circle-opacity":0}});
   let ht = 0; map.on("idle", () => { clearTimeout(ht); ht = setTimeout(harvestPlaces, 200); });
   map.on("moveend", autoLocate);
   ready = true; buildGuLabels(); redraw();
@@ -990,11 +1025,16 @@ async function dongCenter(c) {
   return h || fb();
 }
 async function guLocate(g) {
-  const info = GUINFO[g]; if (!info || GU[g]) return;
+  const info = GUINFO[g]; if (!info || (GU[g] && !guWeak[g])) return;
   let hits = [];
-  try { hits = kkey ? await kakao(`${info.sidoFull} ${info.sgg}`) : await nomi(`${info.sgg}, ${info.sidoFull}`); } catch(e) { return; }
-  const h = hits.find(([x, y]) => inRegion(GUR[g], x, y));
-  if (h) { GU[g] = [+h[0].toFixed(5), +h[1].toFixed(5)]; const sv = load("hpm-gupos", "{}"); sv[g] = GU[g]; save("hpm-gupos", sv); }
+  try { hits = kkey ? await kakao(`${info.sidoFull} ${info.sgg}`) : await nomi(`${info.sgg}, ${info.sidoFull}`); } catch(e) {}
+  let h = hits.find(([x, y]) => inRegion(GUR[g], x, y));
+  if (!h && !GU[g]) {   // OpenStreetMap 검색이 안 되면 Photon(같은 OSM 자료, 다른 검색 서버)으로 한 번 더
+    try { const r = await fetch("https://photon.komoot.io/api/?limit=5&q=" + encodeURIComponent(`${info.sgg} ${info.sidoFull}`));
+      if (r.ok) h = (await r.json()).features.map(f => f.geometry.coordinates).find(([x, y]) => inRegion(GUR[g], x, y)); } catch(e) {}
+  }
+  if (GU[g] && !guWeak[g]) return;
+  if (h) { GU[g] = [+h[0].toFixed(5), +h[1].toFixed(5)]; delete guWeak[g]; const sv = load("hpm-gupos", "{}"); sv[g] = GU[g]; save("hpm-gupos", sv); }
 }
 async function locate(c) {
   let hit = null, src = "auto", tmp = false;
@@ -1026,7 +1066,7 @@ const geo = {
     if (!this.running) this.run();
   },
   addGus(gs) {   // 구·시·군 중심 (맨 앞에)
-    const todo = gs.filter(g => !GU[g]).map(g => "G:" + g);
+    const todo = gs.filter(g => !GU[g] || guWeak[g]).map(g => "G:" + g);
     this.q = [...todo, ...this.q.filter(x => !todo.includes(x))];
     if (todo.length && !this.running) this.run();
   },
@@ -1623,7 +1663,11 @@ const NEED = {sgg:"시군구", bunji:"번지", name:"단지명", area:"전용면
 
 // ── 지역별로 나눠 불러오기 ──
 // 파일 이름에 "서울", "경기" 같은 시·도 이름이 들어 있으면 그 지역 파일. 이름이 없으면 서울로 봄
-const regionOfFile = name => (REGIONS.find(r => name.includes(r.k)) || {k:"서울"}).k;
+const FILE_TOKENS = [];
+for (const r of REGIONS) { for (const f of r.full) FILE_TOKENS.push([f, r.k]); FILE_TOKENS.push([r.k, r.k]); }
+for (const [p, k] of SIDO_PREFIX) FILE_TOKENS.push([p, k]);   // 전라남도, 경상북도 같은 정식 이름도
+FILE_TOKENS.sort((a, b) => b[0].length - a[0].length);
+const regionOfFile = name => { const n = name.normalize("NFC"); return (FILE_TOKENS.find(([tk]) => n.includes(tk)) || [null, "서울"])[1]; };
 const ACC = {cx:new Map(), C:[], A:{ci:[], ar:[], y:[], m:[], d:[], p:[], fl:[], fg:[]}};
 let GROUPS = {}, app = null, busy = false;
 const LOADEDR = new Set();
