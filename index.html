@@ -1347,13 +1347,15 @@ const esc0 = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">
 async function listFiles() {
   try {
     const r = await fetch("data/files.json", {cache:"no-cache"});
-    if (r.ok) { const j = await r.json(); const a = Array.isArray(j) ? j : j.files; if (a && a.length) return a.map(f => String(f).replace(/^data\//, "")); }
+    if (r.ok) { const j = await r.json(); const a = Array.isArray(j) ? j : j.files; if (a && a.length) return a.map(f => ({name:String(f).replace(/^data\//, ""), raw:null})); }
   } catch(e) {}
   if (/\.github\.io$/i.test(location.hostname)) {
     const owner = location.hostname.split(".")[0], seg = location.pathname.split("/").filter(Boolean)[0];
     const repo = seg && !/\.html?$/i.test(seg) ? seg : location.hostname;
     const r = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/data`);
-    if (r.ok) return (await r.json()).filter(x => x.type === "file" && /\.csv$/i.test(x.name)).map(x => x.name).sort();
+    // download_url(raw.githubusercontent.com)도 받아 둠: Pages에서 한글 이름 파일이 404일 때 대신 씀
+    if (r.ok) return (await r.json()).filter(x => x.type === "file" && /\.csv$/i.test(x.name)).map(x => ({name:x.name, raw:x.download_url})).sort((a, b) => a.name.localeCompare(b.name));
+    if (r.status === 404) throw new Error(`GitHub 저장소 ${owner}/${repo}의 data 폴더를 찾지 못했습니다 (404). 저장소가 공개(Public)인지, 폴더 이름이 소문자 data인지 확인해 주세요.`);
     if (r.status === 403) throw new Error("GitHub 목록 조회 한도를 넘었습니다. 잠시 뒤 다시 열거나 data/files.json을 만들어 주세요.");
   }
   return null;
@@ -1362,9 +1364,13 @@ async function listFiles() {
 async function download(files) {
   let got = 0;
   const show = () => { sub.textContent = `${(got / 1048576).toFixed(1)}MB 받음`; };
-  return Promise.all(files.map(async name => {
-    const r = await fetch("data/" + encodeURIComponent(name));
-    if (!r.ok) throw new Error(`data/${name} 파일을 받지 못했습니다 (${r.status}).`);
+  return Promise.all(files.map(async ({name, raw}) => {
+    // 같은 파일을 여러 주소로 시도: 그대로 → 한글 조합형/완성형 → GitHub 원본 주소
+    const urls = [...new Set([name, name.normalize("NFC"), name.normalize("NFD")].map(n => "data/" + encodeURIComponent(n)))];
+    if (raw) urls.push(raw);
+    let r = null, tried = [];
+    for (const u of urls) { try { r = await fetch(u); } catch(e) { r = null; } tried.push(`${u} → ${r ? r.status : "연결 실패"}`); if (r && r.ok) break; }
+    if (!r || !r.ok) throw new Error(`data/${name} 파일을 받지 못했습니다.\n` + tried.join("\n"));
     if (!r.body || !r.body.getReader) { const b = new Uint8Array(await r.arrayBuffer()); got += b.length; show(); return {name, b}; }
     const rd = r.body.getReader(), parts = []; let n = 0;
     for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); n += value.length; got += value.length; show(); }
@@ -1395,6 +1401,7 @@ const NEED = {sgg:"시군구", bunji:"번지", name:"단지명", area:"전용면
     msg.textContent = "자료 목록을 확인하는 중…";
     const files = await listFiles();
     if (!files || !files.length) throw new Error("NOLIST");
+    sub.textContent = files.map(f => f.name).join(", ");
     msg.textContent = `실거래 자료 ${files.length}개 파일을 받는 중…`; bar.style.width = "8%";
     const raw = await download(files);
     const cx = new Map(), C = [], seen = new Map();
@@ -1446,7 +1453,7 @@ const NEED = {sgg:"시군구", bunji:"번지", name:"단지명", area:"전용면
     console.error(e);
     if (e.message === "NOFILE") fail(`이 페이지는 파일로 직접 열면 자료를 읽을 수 없습니다. GitHub Pages나 Netlify 같은 웹 주소(<code>https://…</code>)로 열어 주세요.`);
     else if (e.message === "NOLIST") fail(`자료 파일 목록을 찾지 못했습니다.<br>· GitHub Pages라면 저장소에 <code>data</code> 폴더를 만들고 CSV 파일을 넣어 주세요.<br>· 다른 곳에 올렸다면 <code>data/files.json</code>에 파일 이름을 적어 주세요. 예: <code>["2020.csv","2021.csv"]</code>`);
-    else fail(`자료를 불러오지 못했습니다.<br><small>${esc0(e.message)}</small>`);
+    else fail(`자료를 불러오지 못했습니다.<br><small style="white-space:pre-wrap;overflow-wrap:anywhere">${esc0(e.message)}</small><br><small>페이지 주소: ${esc0(location.href)}</small>`);
   }
 })();
 }
